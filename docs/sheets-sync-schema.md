@@ -1,4 +1,4 @@
-# Retur Barang — Sinkronisasi Google Sheets (v+9)
+# Retur Barang — Sinkronisasi Google Sheets (format baru v+11)
 
 ## Ringkasan
 
@@ -11,28 +11,32 @@ dihapus di aplikasi ikut hilang dari Sheet pada sinkronisasi berikutnya.
 Pola ini sama persis dengan backup Sheets DasboardReport
 (`lib/sync/sheets_backup.dart` + `docs/sheets-backup-apps-script.gs`).
 
-## Skema Sheet
+## Skema Sheet (16 kolom format baru)
 
-Spreadsheet: **"Retur Barang"** (buat baru). Satu tab: **Retur**.
+Spreadsheet: **"Retur Barang"**. Satu tab yang disinkronkan: **Retur**.
+Tab "Template Baru" TIDAK disentuh oleh sync (hanya jadi acuan header).
 
-Header baris 1 (ditulis ulang oleh script):
+Header baris 1 (ditulis ulang oleh script) — SAMA PERSIS dengan header
+tab "Template Baru":
 
 | Kolom | Isi | Sumber |
 |---|---|---|
-| nomor | RT-YYYYMMDD-001 | `Retur.nomor` (kunci) |
-| id | id unik (ms epoch) | `Retur.id` |
-| tanggal_order | ISO 8601 | `Retur.tanggalOrder` |
-| tanggal_kasus | ISO 8601 | `Retur.tanggalKasus` |
-| channel | Shopee / Tokopedia / ... | `Retur.channel` |
-| detail | rincian kasus | `Retur.detail` |
-| followup | catatan tindak lanjut | `Retur.followup` |
-| status | Menunggu / Diproses / ... | `Retur.status` |
-| nama_produk | nama produk | `Retur.namaProduk` |
-| nominal_produk | angka (Rp) | `Retur.nominalProduk` |
-| nominal_claim | angka (Rp) | `Retur.nominalClaim` |
-| metode_pembayaran | Transfer Bank / COD / ... | `Retur.metodePembayaran` |
-| status_barang | Belum Dikirim Balik / ... | `Retur.statusBarang` |
-| jumlah_foto | jumlah foto produk | `Retur.fotoPaths.length` |
+| Nomor | RT-YYYYMMDD-001 | `Retur.nomor` (kunci) |
+| Order Date | ISO 8601 | `Retur.tanggalOrder` |
+| Submission Date | ISO 8601 | `Retur.tanggalKasus` |
+| Kategori Kendala | teks bebas | `Retur.kategoriKendala` |
+| Marketplace | Shopee / Tiktok by Tokopedia / ... | `Retur.channel` |
+| Order No | nomor order marketplace | `Retur.orderNo` |
+| Case Detail | rincian kasus | `Retur.detail` |
+| Follow up Date | ISO 8601 | `Retur.followupDate` |
+| Case Status | Open - ... / Closed - ... / Empty Box Paid | `Retur.status` |
+| Product Name | nama produk | `Retur.namaProduk` |
+| Nominal | angka (Rp) | `Retur.nominalProduk` |
+| Claim Paid | angka (Rp) | `Retur.nominalClaim` |
+| Prioritas | P1 / P2 / P3 (otomatis dari Nominal) | `Retur.prioritas` |
+| Payment Method | COD / NON COD | `Retur.metodePembayaran` |
+| status barang | Dijual kembali / ... | `Retur.statusBarang` |
+| Jumlah Foto | jumlah foto produk | `Retur.fotoPaths.length` |
 
 **Foto TIDAK dikirim ke Sheet** — hanya jumlahnya. Foto tetap tersimpan
 di HP.
@@ -44,7 +48,7 @@ di HP.
 - URL Web App diisi via `--dart-define=SHEETS_WEBAPP_URL=<url /exec>`.
   Bila belum dikonfigurasi, tombol sinkronisasi menampilkan pesan
   "belum dikonfigurasi" dan tidak mengirim apa pun.
-- Kunci pencocokan: `nomor`. Baris lama yang nomornya tidak ada di
+- Kunci pencocokan: `Nomor`. Baris lama yang nomornya tidak ada di
   payload DIHAPUS; yang ada diperbarui; yang baru ditambahkan.
 - Hanya tab `Retur` yang diproses; tab lain tidak disentuh.
 - HTTP: Content-Type `text/plain` (seperti DasboardReport), dan redirect
@@ -56,26 +60,44 @@ di HP.
 - Respons sukses: JSON `{"ok":true}`. Bila jawabannya HTML (halaman
   login), deployment meminta login — bukan payload yang salah.
 
-## Cara deploy (dilakukan di akun Google user)
+## Cara deploy / redeploy (dilakukan di akun Google user)
 
-1. Buat spreadsheet baru bernama "Retur Barang".
+1. Buka spreadsheet "Retur Barang".
 2. Extensions → Apps Script, tempel isi
-   `docs/sheets-sync-apps-script.gs`.
-3. Deploy → New deployment → Web app → Execute as: Me,
-   Who has access: Anyone → Deploy → salin URL `/exec`.
-4. Rebuild APK dengan
-   `--dart-define=SHEETS_WEBAPP_URL=<url /exec>`.
-5. Di aplikasi: Pengaturan → Data → "Sinkronisasi ke Sheets".
+   `docs/sheets-sync-apps-script.gs` (ganti isi lama).
+3. Deploy → Manage deployments → edit deployment "Retur Barang sync" →
+   Version: New version → Deploy. URL /exec TIDAK berubah.
+4. Di aplikasi: Pengaturan → Data → "Sinkronisasi ke Sheets".
 
-## Deployment aktif (5 Des 2026 ~08:20 WIB)
+## Deployment aktif
 
 - Spreadsheet: https://docs.google.com/spreadsheets/d/1zRGBwAKj_PQQfOUjLt0XaxT6pKePWy45yQTxRCQabAg/edit
 - Web App URL (/exec): https://script.google.com/macros/s/AKfycbz1vdeNMMF6r_8Ay0U148RZ5FPReAUDatTNAruJeyqr_4KefuvrAsA8wXUxxx0CxvO9/exec
 - Deployment: "Retur Barang sync v1", Version 1, Deployment ID AKfycbz1vdeNMMF6r_8Ay0U148RZ5FPReAUDatTNAruJeyqr_4KefuvrAsA8wXUxxx0CxvO9
-- Terverifikasi 08:30 WIB: POST backup uji (tabs Retur kosong) menulis header 14 kolom ke tab Retur. Catatan: respons body /exec tidak bisa dibaca dari VM (proxy macet di script.googleusercontent.com) — verifikasi lewat Sheets API, bukan lewat body respons.
+- Terverifikasi 5 Des 08:30 WIB (skema LAMA 14 kolom): POST backup uji
+  (tabs Retur kosong) menulis header 14 kolom ke tab Retur. Catatan:
+  respons body /exec tidak bisa dibaca dari VM (proxy macet di
+  script.googleusercontent.com) — verifikasi lewat Sheets API, bukan
+  lewat body respons.
+
+## ⚠️ WAJIB REDEPLOY sebelum sync pertama dengan v+11
+
+Deployment di atas masih menjalankan skrip LAMA (14 kolom snake_case:
+`nomor`, `tanggal_order`, ...). APK v+11 mengirim 16 kolom format baru
+(`Nomor`, `Order Date`, ...). Bila sync v+11 dikirim ke deployment lama:
+
+- skrip lama tidak menemukan kunci `nomor` di payload (kuncinya kini
+  `Nomor`) → semua baris dianggap tidak ada di payload → **data lama di
+  tab "Retur" bisa TERHAPUS**, dan baris baru tertulis kosong.
+
+Jadi: **redeploy skrip baru dulu** (langkah 2–3 di atas), baru tekan
+"Sinkronisasi ke Sheets" di APK v+11. URL /exec tetap sama, APK tidak
+perlu di-rebuild setelah redeploy.
 
 ## Yang BELUM ada (kemungkinan lanjutan)
 
 - Unduh/pulihkan data dari Sheet ke aplikasi (restore) — belum dibuat;
   sinkronisasi saat ini satu arah (aplikasi → Sheet).
 - Tautan foto di Sheet (butuh upload foto ke Drive) — belum dibuat.
+- Verifikasi end-to-end sync v+11 dengan data nyata — belum dilakukan
+  (butuh redeploy skrip baru + data nyata di HP user).

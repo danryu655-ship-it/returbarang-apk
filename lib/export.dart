@@ -18,23 +18,26 @@ String _csvCell(String nilai) {
   return nilai;
 }
 
-/// Export CSV ramah Excel — semua field + nomor laporan.
+/// Export CSV ramah Excel — semua field format baru (16 kolom).
 String buatCsv(List<Retur> items) {
   final StringBuffer out = StringBuffer();
   out.writeln(
-      'Nomor Laporan,Tanggal Order,Tanggal Kasus,Channel,Detail,Followup,Status,Nama Produk,Nominal Produk (Rp),Nominal Claim (Rp),Metode Pembayaran,Status Barang,Jumlah Foto');
+      'Nomor,Order Date,Submission Date,Kategori Kendala,Marketplace,Order No,Case Detail,Follow up Date,Case Status,Product Name,Nominal (Rp),Claim Paid (Rp),Prioritas,Payment Method,status barang,Jumlah Foto');
   for (final Retur r in items) {
     out.writeln(<String>[
       _csvCell(r.nomor),
       _csvCell(formatTanggal(r.tanggalOrder)),
       _csvCell(formatTanggal(r.tanggalKasus)),
+      _csvCell(r.kategoriKendala),
       _csvCell(r.channel),
+      _csvCell(r.orderNo),
       _csvCell(r.detail),
-      _csvCell(r.followup),
+      _csvCell(formatTanggal(r.followupDate)),
       _csvCell(r.status),
       _csvCell(r.namaProduk),
       r.nominalProduk.round().toString(),
       r.nominalClaim.round().toString(),
+      _csvCell(r.prioritas),
       _csvCell(r.metodePembayaran),
       _csvCell(r.statusBarang),
       r.fotoPaths.length.toString(),
@@ -79,10 +82,12 @@ Future<List<int>> buatPdf(List<Retur> items,
                 fontSize: 14, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 6),
         pw.Text('Total laporan: ${ringkasan.totalLaporan}'),
+        pw.Text('Open: ${ringkasan.totalOpen}'),
+        pw.Text('Closed: ${ringkasan.totalClosed}'),
         pw.Text(
-            'Total Nominal Claim: ${formatRupiah(ringkasan.totalNominalClaim)}'),
+            'Total Claim Paid: ${formatRupiah(ringkasan.totalNominalClaim)}'),
         pw.Text(
-            'Total Nominal Produk: ${formatRupiah(ringkasan.totalNominalProduk)}'),
+            'Total Nominal: ${formatRupiah(ringkasan.totalNominalProduk)}'),
         pw.SizedBox(height: 16),
         pw.Text('Daftar Laporan',
             style: pw.TextStyle(
@@ -102,17 +107,19 @@ pw.Widget _blokPdf(Retur r, Uint8List? foto) {
   final List<pw.Widget> anak = <pw.Widget>[
     pw.Text('${r.nomor} - ${r.namaProduk}',
         style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-    pw.Text('Tanggal Order: ${formatTanggal(r.tanggalOrder)}'),
-    pw.Text('Tanggal Kasus: ${formatTanggal(r.tanggalKasus)}'),
-    pw.Text('Channel: ${r.channel}'),
-    pw.Text('Status: ${r.status}'),
-    pw.Text(
-        'Nominal Produk: ${formatRupiah(r.nominalProduk)}'),
-    pw.Text('Nominal Claim: ${formatRupiah(r.nominalClaim)}'),
-    pw.Text('Metode Pembayaran: ${r.metodePembayaran}'),
-    pw.Text('Status Barang: ${r.statusBarang}'),
-    pw.Text('Detail: ${r.detail}'),
-    if (r.followup.isNotEmpty) pw.Text('Followup: ${r.followup}'),
+    pw.Text('Order Date: ${formatTanggal(r.tanggalOrder)}'),
+    pw.Text('Submission Date: ${formatTanggal(r.tanggalKasus)}'),
+    pw.Text('Kategori Kendala: ${r.kategoriKendala}'),
+    pw.Text('Marketplace: ${r.channel}'),
+    pw.Text('Order No: ${r.orderNo}'),
+    pw.Text('Case Detail: ${r.detail}'),
+    pw.Text('Follow up Date: ${formatTanggal(r.followupDate)}'),
+    pw.Text('Case Status: ${r.status}'),
+    pw.Text('Prioritas: ${r.prioritas}'),
+    pw.Text('Nominal: ${formatRupiah(r.nominalProduk)}'),
+    pw.Text('Claim Paid: ${formatRupiah(r.nominalClaim)}'),
+    pw.Text('Payment Method: ${r.metodePembayaran}'),
+    pw.Text('status barang: ${r.statusBarang}'),
   ];
   if (foto != null) {
     anak.add(pw.SizedBox(height: 6));

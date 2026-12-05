@@ -1,41 +1,52 @@
 /**
- * Retur Barang — Apps Script sinkronisasi Google Sheets.
+ * Retur Barang — Apps Script sinkronisasi Google Sheets (format baru v+11).
  *
- * TEMPEL di Extensions → Apps Script pada spreadsheet "Retur Barang"
- * (buat baru bila belum ada), lalu Deploy sebagai Web App
- * (Execute as: Me, Who has access: Anyone). Salin URL /exec hasil deploy.
+ * TEMPEL di Extensions → Apps Script pada spreadsheet "Retur Barang",
+ * lalu Deploy sebagai Web App (Execute as: Me, Who has access: Anyone).
+ * Salin URL /exec hasil deploy.
+ *
+ * PENTING — REDEPLOY WAJIB sebelum sync pertama dengan APK v+11:
+ * deployment lama masih menjalankan skrip 14 kolom (snake_case). APK v+11
+ * mengirim 16 kolom format baru; skrip lama akan menulis baris kosong
+ * dan bisa MENGHAPUS data lama di tab "Retur". Deploy ulang skrip ini
+ * (Deploy → Manage deployments → edit → New version → Deploy), lalu
+ * sync dari aplikasi.
  *
  * Menerima POST JSON dari aplikasi (lihat docs/sheets-sync-schema.md):
  * { type: 'backup', app: 'ReturBarang', version, pengguna, exportedAt,
- *   tabs: { Retur: [ { nomor, id, tanggal_order, tanggal_kasus, channel,
- *     detail, followup, status, nama_produk, nominal_produk, nominal_claim,
- *     metode_pembayaran, status_barang, jumlah_foto } ] } }
+ *   tabs: { Retur: [ { 'Nomor', 'Order Date', 'Submission Date',
+ *     'Kategori Kendala', 'Marketplace', 'Order No', 'Case Detail',
+ *     'Follow up Date', 'Case Status', 'Product Name', 'Nominal',
+ *     'Claim Paid', 'Prioritas', 'Payment Method', 'status barang',
+ *     'Jumlah Foto' } ] } }
  *
  * SINKRONISASI (bukan arsip): baris yang kuncinya ada di payload
  * diperbarui di tempat, baris baru ditambahkan di akhir, baris lama yang
- * kuncinya TIDAK ADA di payload DIHAPUS. Kunci pencocokan: 'nomor'
+ * kuncinya TIDAK ADA di payload DIHAPUS. Kunci pencocokan: 'Nomor'
  * (nomor laporan RT-YYYYMMDD-001, unik). Jadi Sheet selalu menjadi cermin
  * data lokal aplikasi — data yang dihapus di aplikasi ikut hilang dari
  * Sheet pada sinkronisasi berikutnya. Sumber kebenaran tetap aplikasi
  * (lokal); Sheet adalah salinan/database cadangannya.
  *
- * Foto produk TIDAK dikirim ke Sheet (hanya jumlah_foto) — foto tetap
+ * Foto produk TIDAK dikirim ke Sheet (hanya Jumlah Foto) — foto tetap
  * tersimpan di HP.
  *
  * HANYA tab yang dikirim dalam payload yang diproses — tab lain di
- * spreadsheet ini TIDAK DISENTUH sama sekali.
+ * spreadsheet ini TIDAK DISENTUH sama sekali (termasuk tab
+ * "Template Baru").
  * Header baris 1 ditulis ulang (isinya sama dengan skema) dan dibekukan.
  */
 
 const TAB_COLUMNS = {
-  Retur: ['nomor', 'id', 'tanggal_order', 'tanggal_kasus', 'channel',
-    'detail', 'followup', 'status', 'nama_produk', 'nominal_produk',
-    'nominal_claim', 'metode_pembayaran', 'status_barang', 'jumlah_foto'],
+  Retur: ['Nomor', 'Order Date', 'Submission Date', 'Kategori Kendala',
+    'Marketplace', 'Order No', 'Case Detail', 'Follow up Date',
+    'Case Status', 'Product Name', 'Nominal', 'Claim Paid', 'Prioritas',
+    'Payment Method', 'status barang', 'Jumlah Foto'],
 };
 
 /** Kolom kunci tiap tab. */
 const KEY_COLUMN = {
-  Retur: 'nomor',
+  Retur: 'Nomor',
 };
 
 function doPost(e) {

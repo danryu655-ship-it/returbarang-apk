@@ -24,27 +24,34 @@ const String keySheetsTerakhir = 'sheets_terakhir';
 ///
 /// - Bila URL belum dikonfigurasi, [backup] mengembalikan
 ///   [SheetsSyncResult.notConfigured] dan TIDAK mengirim apa pun.
-/// - Foto produk TIDAK dikirim — hanya jumlahnya (kolom jumlah_foto).
+/// - Foto produk TIDAK dikirim — hanya jumlahnya (kolom Jumlah Foto).
 /// - Tidak ada sinkronisasi dua arah: Sheets hanya menerima salinan
 ///   data; unduh/pulihkan dari Sheet belum dibuat.
 class SheetsSync {
-  /// Kolom tab "Retur" — SAMA PERSIS dengan header baris 1 di Sheet.
+  /// Kolom tab "Retur" — SAMA PERSIS dengan header baris 1 tab
+  /// "Template Baru" di Sheet (16 kolom format baru v+11).
   /// Jangan ubah tanpa mengubah Apps Script + Sheet-nya juga.
+  /// PENTING: Web App yang sudah ter-deploy saat ini masih menjalankan
+  /// skrip LAMA (14 kolom snake_case) — redeploy dulu skrip baru di
+  /// docs/sheets-sync-apps-script.gs sebelum sync pertama dengan v+11,
+  /// kalau tidak sync akan menulis baris kosong / menghapus data lama.
   static const List<String> kolomRetur = <String>[
-    'nomor',
-    'id',
-    'tanggal_order',
-    'tanggal_kasus',
-    'channel',
-    'detail',
-    'followup',
-    'status',
-    'nama_produk',
-    'nominal_produk',
-    'nominal_claim',
-    'metode_pembayaran',
-    'status_barang',
-    'jumlah_foto',
+    'Nomor',
+    'Order Date',
+    'Submission Date',
+    'Kategori Kendala',
+    'Marketplace',
+    'Order No',
+    'Case Detail',
+    'Follow up Date',
+    'Case Status',
+    'Product Name',
+    'Nominal',
+    'Claim Paid',
+    'Prioritas',
+    'Payment Method',
+    'status barang',
+    'Jumlah Foto',
   ];
 
   /// Web App Apps Script — diisi saat build dengan
@@ -58,23 +65,26 @@ class SheetsSync {
   static bool get isConfigured => webAppUrl.trim().isNotEmpty;
 
   /// Satu laporan -> satu baris Sheet. Tanggal dalam ISO 8601,
-  /// nominal sebagai angka, foto hanya jumlahnya.
+  /// nominal sebagai angka, Prioritas dihitung otomatis dari Nominal,
+  /// foto hanya jumlahnya.
   static Map<String, dynamic> mapRetur(Retur r) {
     return <String, dynamic>{
-      'nomor': r.nomor,
-      'id': r.id,
-      'tanggal_order': r.tanggalOrder.toIso8601String(),
-      'tanggal_kasus': r.tanggalKasus.toIso8601String(),
-      'channel': r.channel,
-      'detail': r.detail,
-      'followup': r.followup,
-      'status': r.status,
-      'nama_produk': r.namaProduk,
-      'nominal_produk': r.nominalProduk,
-      'nominal_claim': r.nominalClaim,
-      'metode_pembayaran': r.metodePembayaran,
-      'status_barang': r.statusBarang,
-      'jumlah_foto': r.fotoPaths.length,
+      'Nomor': r.nomor,
+      'Order Date': r.tanggalOrder.toIso8601String(),
+      'Submission Date': r.tanggalKasus.toIso8601String(),
+      'Kategori Kendala': r.kategoriKendala,
+      'Marketplace': r.channel,
+      'Order No': r.orderNo,
+      'Case Detail': r.detail,
+      'Follow up Date': r.followupDate.toIso8601String(),
+      'Case Status': r.status,
+      'Product Name': r.namaProduk,
+      'Nominal': r.nominalProduk,
+      'Claim Paid': r.nominalClaim,
+      'Prioritas': r.prioritas,
+      'Payment Method': r.metodePembayaran,
+      'status barang': r.statusBarang,
+      'Jumlah Foto': r.fotoPaths.length,
     };
   }
 

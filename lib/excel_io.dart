@@ -2,21 +2,27 @@ import 'package:excel/excel.dart';
 
 import 'retur.dart';
 
-/// Header kolom Excel/CSV — dipakai export, template, DAN import
-/// (import memetakan kolom berdasarkan NAMA header, bukan urutan).
+/// Header kolom Excel/CSV — format baru v+11, SAMA PERSIS dengan
+/// header tab "Template Baru" di Sheet (16 kolom). Dipakai export,
+/// template, DAN import (import memetakan kolom berdasarkan NAMA
+/// header, bukan urutan — header lama v+10 tetap diterima sebagai
+/// alias, lihat [_aliasHeader]).
 const List<String> headerExcel = <String>[
-  'Nomor Laporan',
-  'Tanggal Order',
-  'Tanggal Kasus',
-  'Channel',
-  'Detail',
-  'Followup',
-  'Status',
-  'Nama Produk',
-  'Nominal Produk (Rp)',
-  'Nominal Claim (Rp)',
-  'Metode Pembayaran',
-  'Status Barang',
+  'Nomor',
+  'Order Date',
+  'Submission Date',
+  'Kategori Kendala',
+  'Marketplace',
+  'Order No',
+  'Case Detail',
+  'Follow up Date',
+  'Case Status',
+  'Product Name',
+  'Nominal (Rp)',
+  'Claim Paid (Rp)',
+  'Prioritas',
+  'Payment Method',
+  'status barang',
   'Jumlah Foto',
 ];
 
@@ -29,13 +35,16 @@ List<CellValue?> _barisData(Retur r) => <CellValue?>[
       TextCellValue(r.nomor),
       DateCellValue.fromDateTime(r.tanggalOrder),
       DateCellValue.fromDateTime(r.tanggalKasus),
+      TextCellValue(r.kategoriKendala),
       TextCellValue(r.channel),
+      TextCellValue(r.orderNo),
       TextCellValue(r.detail),
-      TextCellValue(r.followup),
+      DateCellValue.fromDateTime(r.followupDate),
       TextCellValue(r.status),
       TextCellValue(r.namaProduk),
       IntCellValue(r.nominalProduk.round()),
       IntCellValue(r.nominalClaim.round()),
+      TextCellValue(r.prioritas),
       TextCellValue(r.metodePembayaran),
       TextCellValue(r.statusBarang),
       IntCellValue(r.fotoPaths.length),
@@ -77,11 +86,11 @@ List<int> buatExcel(List<Retur> items, {String pengguna = 'Danryu'}) {
   ]);
   info.appendRow(<CellValue?>[
     TextCellValue(
-        'Total Nominal Claim: ${formatRupiah(ringkasan.totalNominalClaim)}'),
+        'Total Claim Paid: ${formatRupiah(ringkasan.totalNominalClaim)}'),
   ]);
   info.appendRow(<CellValue?>[
     TextCellValue(
-        'Total Nominal Produk: ${formatRupiah(ringkasan.totalNominalProduk)}'),
+        'Total Nominal: ${formatRupiah(ringkasan.totalNominalProduk)}'),
   ]);
   return excel.save() ?? excel.encode() ?? <int>[];
 }
@@ -98,15 +107,18 @@ List<int> buatTemplateExcel() {
     TextCellValue('RT-20261204-001'),
     DateCellValue.fromDateTime(hariIni),
     DateCellValue.fromDateTime(hariIni),
+    TextCellValue('Contoh: barang cacat'),
     TextCellValue('Shopee'),
+    TextCellValue('SPX123456789 (contoh)'),
     TextCellValue('Contoh: barang cacat, jahitan lepas.'),
-    TextCellValue('Contoh: sudah chat penjual.'),
-    TextCellValue('Menunggu'),
+    DateCellValue.fromDateTime(hariIni),
+    TextCellValue('Open - Tinjauan'),
     TextCellValue('Kemeja Batik (contoh)'),
-    IntCellValue(150000),
-    IntCellValue(120000),
-    TextCellValue('Transfer Bank'),
-    TextCellValue('Belum Dikirim Balik'),
+    IntCellValue(1500000),
+    IntCellValue(1200000),
+    TextCellValue('P2'),
+    TextCellValue('NON COD'),
+    TextCellValue('Internal Keep'),
     IntCellValue(0),
   ]);
   final Sheet petunjuk = excel['Petunjuk'];
@@ -114,14 +126,15 @@ List<int> buatTemplateExcel() {
     'Cara mengisi Template Retur Barang:',
     '1. Isi baris di bawah header pada sheet "Retur". Jangan ubah teks header.',
     '2. Tanggal ditulis YYYY-MM-DD, contoh: 2026-12-04.',
-    '3. Nominal ditulis angka saja tanpa "Rp" dan tanpa titik, contoh: 150000.',
-    '4. Channel: Shopee, Tokopedia, TikTok Shop, Lazada, WhatsApp, Offline/Toko, atau isi bebas.',
-    '5. Status: Menunggu, Diproses, Disetujui, Ditolak, Selesai, Refund Selesai.',
-    '6. Metode Pembayaran: Transfer Bank, COD, QRIS, E-Wallet (DANA/OVO/GoPay), Kartu, Lainnya.',
-    '7. Status Barang: Belum Dikirim Balik, Sudah Dikirim Balik, Diterima Penjual, Rusak, Baik.',
-    '8. Kolom "Nomor Laporan" boleh dikosongkan — nomor dibuat otomatis saat import. Bila diisi dan sudah ada, dibuatkan nomor baru.',
-    '9. Kolom "Jumlah Foto" hanya info — foto tidak ikut ter-import.',
-    '10. Simpan file, lalu di aplikasi pilih Import Excel dan pilih file ini.',
+    '3. Nominal dan Claim Paid ditulis angka saja tanpa "Rp" dan tanpa titik, contoh: 1500000.',
+    '4. Prioritas OTOMATIS dari Nominal (P1 > 2.000.000, P2 1.000.000-2.000.000, P3 < 1.000.000) — boleh dikosongkan, dihitung saat import.',
+    '5. Marketplace: Shopee, Tiktok by Tokopedia, Zalora, Clone Shopee, Lazada, Blibli, Clone Tiktok by Tokopedia, Shopee 2 (IDF), KOL.',
+    '6. Case Status: Open - Tinjauan, Open - Tunggu Pengembalian Barang, Open - Proses Klaim, Open - Tunggu Pembayaran Klaim, Closed - Claim paid, Closed - Klaim Ditolak, Closed - Delivered, Closed - Complete RTS, Closed - Hilang/Rusak, Empty Box Paid.',
+    '7. Payment Method: COD, NON COD.',
+    '8. status barang: Dijual kembali, Live Display, PWS Jual sebagai Tester, Internal Keep, Rusak/Hilang, Decant, retur klaim ke PWS.',
+    '9. Kolom "Nomor" boleh dikosongkan — nomor dibuat otomatis saat import. Bila diisi dan sudah ada, dibuatkan nomor baru.',
+    '10. Kolom "Jumlah Foto" hanya info — foto tidak ikut ter-import.',
+    '11. Simpan file, lalu di aplikasi pilih Import Excel dan pilih file ini.',
   ]) {
     petunjuk.appendRow(
         <CellValue?>[TextCellValue(baris)]);
@@ -251,6 +264,46 @@ String _normalisasiHeader(String h) => h
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
+/// Alias header lama v+10 -> nama kunci baru (setelah dinormalisasi).
+String _aliasHeader(String h) {
+  switch (h) {
+    case 'nomor laporan':
+      return 'nomor';
+    case 'tanggal order':
+      return 'order date';
+    case 'tanggal kasus':
+      return 'submission date';
+    case 'channel':
+      return 'marketplace';
+    case 'detail':
+      return 'case detail';
+    case 'status':
+      return 'case status';
+    case 'nama produk':
+      return 'product name';
+    case 'nominal produk':
+      return 'nominal';
+    case 'nominal claim':
+      return 'claim paid';
+    case 'metode pembayaran':
+      return 'payment method';
+    case 'status barang':
+      return 'status barang';
+    default:
+      return h;
+  }
+}
+
+/// Ambil nilai dari baris dengan beberapa kemungkinan kunci.
+Object? _ambil(Map<String, Object?> baris, List<String> kunci) {
+  for (final String k in kunci) {
+    if (baris.containsKey(k)) {
+      return baris[k];
+    }
+  }
+  return null;
+}
+
 /// Petakan baris mentah (nama header -> nilai) menjadi Retur.
 /// Mengembalikan null bila baris tidak valid (dan alasannya diabaikan
 /// pemanggil — baris dihitung sebagai dilewati).
@@ -262,52 +315,72 @@ Retur? _returDariBaris(
   int indeksUnik,
 ) {
   final String namaProduk =
-      (baris['nama produk'] ?? '').toString().trim();
+      (_ambil(baris, <String>['product name']) ?? '').toString().trim();
   if (namaProduk.isEmpty) {
     return null;
   }
-  final DateTime? tanggalOrder = parseTanggal(baris['tanggal order']);
-  final DateTime? tanggalKasus = parseTanggal(baris['tanggal kasus']);
+  final DateTime? tanggalOrder =
+      parseTanggal(_ambil(baris, <String>['order date']));
+  final DateTime? tanggalKasus =
+      parseTanggal(_ambil(baris, <String>['submission date']));
   if (tanggalOrder == null || tanggalKasus == null) {
     return null;
   }
-  final double? nominalProduk = parseNominal(baris['nominal produk']);
-  final double? nominalClaim = parseNominal(baris['nominal claim']);
+  final double? nominalProduk =
+      parseNominal(_ambil(baris, <String>['nominal']));
+  final double? nominalClaim =
+      parseNominal(_ambil(baris, <String>['claim paid']));
   if (nominalProduk == null ||
       nominalClaim == null ||
       nominalProduk < 0 ||
       nominalClaim < 0) {
     return null;
   }
-  String nomor = (baris['nomor laporan'] ?? baris['nomor'] ?? '')
-      .toString()
-      .trim();
+  String nomor = (_ambil(baris, <String>['nomor']) ?? '').toString().trim();
   final List<Retur> semua = <Retur>[...yangAda, ...validSejauhIni];
   if (nomor.isEmpty || nomorYangAda.contains(nomor)) {
     nomor = nomorReturBerikutnya(semua, tanggalKasus);
   }
+  final DateTime followupDate =
+      parseTanggal(_ambil(baris, <String>['follow up date'])) ?? tanggalKasus;
   final String channel =
-      (baris['channel'] ?? '').toString().trim();
-  final String status = (baris['status'] ?? '').toString().trim();
+      (_ambil(baris, <String>['marketplace']) ?? '').toString().trim();
+  final String status =
+      (_ambil(baris, <String>['case status']) ?? '').toString().trim();
   final String metode =
-      (baris['metode pembayaran'] ?? '').toString().trim();
+      (_ambil(baris, <String>['payment method']) ?? '').toString().trim();
   final String statusBarang =
-      (baris['status barang'] ?? '').toString().trim();
+      (_ambil(baris, <String>['status barang']) ?? '').toString().trim();
   return Retur(
     id: '${DateTime.now().millisecondsSinceEpoch}-$indeksUnik',
     nomor: nomor,
     tanggalOrder: tanggalOrder,
     tanggalKasus: tanggalKasus,
-    channel: channel.isEmpty ? 'Offline/Toko' : channel,
-    detail: (baris['detail'] ?? '').toString().trim(),
-    followup: (baris['followup'] ?? '').toString().trim(),
-    status: status.isEmpty ? 'Menunggu' : status,
+    kategoriKendala:
+        (_ambil(baris, <String>['kategori kendala']) ?? '')
+            .toString()
+            .trim(),
+    channel: channel.isEmpty
+        ? 'Shopee'
+        : ReturOptions.normalisasiMarketplace(channel),
+    orderNo:
+        (_ambil(baris, <String>['order no']) ?? '').toString().trim(),
+    detail:
+        (_ambil(baris, <String>['case detail']) ?? '').toString().trim(),
+    followupDate: followupDate,
+    followup:
+        (_ambil(baris, <String>['followup']) ?? '').toString().trim(),
+    status: status.isEmpty
+        ? 'Open - Tinjauan'
+        : ReturOptions.normalisasiStatus(status),
     namaProduk: namaProduk,
     nominalProduk: nominalProduk,
     nominalClaim: nominalClaim,
-    metodePembayaran: metode.isEmpty ? 'Transfer Bank' : metode,
-    statusBarang:
-        statusBarang.isEmpty ? 'Belum Dikirim Balik' : statusBarang,
+    metodePembayaran:
+        metode.isEmpty ? 'NON COD' : ReturOptions.normalisasiMetode(metode),
+    statusBarang: statusBarang.isEmpty
+        ? 'Internal Keep'
+        : ReturOptions.normalisasiStatusBarang(statusBarang),
   );
 }
 
@@ -322,14 +395,16 @@ HasilImport parseExcelImport(List<int> bytes, List<Retur> yangAda) {
   sheet ??= excel.tables.values.firstWhere(
     (Sheet s) => s.rows.any((List<Data?> baris) => baris.any(
         (Data? sel) =>
-            _normalisasiHeader(_teksSel(sel)) == 'nama produk')),
+            _aliasHeader(_normalisasiHeader(_teksSel(sel))) ==
+                'product name')),
     orElse: () => excel.tables.values.first,
   );
-  // Cari baris header (baris yang memuat "Nama Produk").
+  // Cari baris header (baris yang memuat "Product Name").
   var indeksHeader = -1;
   for (var i = 0; i < sheet.rows.length; i++) {
     if (sheet.rows[i].any((Data? sel) =>
-        _normalisasiHeader(_teksSel(sel)) == 'nama produk')) {
+        _aliasHeader(_normalisasiHeader(_teksSel(sel))) ==
+            'product name')) {
       indeksHeader = i;
       break;
     }
@@ -341,7 +416,7 @@ HasilImport parseExcelImport(List<int> bytes, List<Retur> yangAda) {
   final Map<String, int> kolom = <String, int>{};
   for (var c = 0; c < sheet.rows[indeksHeader].length; c++) {
     final String h =
-        _normalisasiHeader(_teksSel(sheet.rows[indeksHeader][c]));
+        _aliasHeader(_normalisasiHeader(_teksSel(sheet.rows[indeksHeader][c])));
     if (h.isNotEmpty) {
       kolom[h] = c;
     }
@@ -414,8 +489,8 @@ HasilImport parseCsvImport(String teks, List<Retur> yangAda) {
     throw const FormatException('File CSV kosong.');
   }
   final List<String> header =
-      _pecahBarisCsv(barisTeks.first).map(_normalisasiHeader).toList();
-  if (!header.contains('nama produk')) {
+      _pecahBarisCsv(barisTeks.first).map((String h) => _aliasHeader(_normalisasiHeader(h))).toList();
+  if (!header.contains('product name')) {
     throw const FormatException(
         'Header tidak ditemukan — pakai Template Retur Barang.');
   }
