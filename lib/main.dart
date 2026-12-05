@@ -1276,19 +1276,21 @@ class FormReturPage extends StatefulWidget {
 
 class _FormReturPageState extends State<FormReturPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _channelCustom;
+  late final TextEditingController _kategoriKendala;
+  late final TextEditingController _orderNo;
   late final TextEditingController _detail;
-  late final TextEditingController _followup;
   late final TextEditingController _namaProduk;
   late final TextEditingController _nominalProduk;
   late final TextEditingController _nominalClaim;
   late DateTime _tanggalOrder;
   late DateTime _tanggalKasus;
+  DateTime? _followupDate;
   late String _channel;
   late String _status;
   late String _metodePembayaran;
   late String _statusBarang;
   late String _nomor;
+  late String _prioritas;
   late List<String> _fotoPaths;
 
   @override
@@ -1297,20 +1299,24 @@ class _FormReturPageState extends State<FormReturPage> {
     final Retur? lama = widget.lama;
     _tanggalOrder = lama?.tanggalOrder ?? DateTime.now();
     _tanggalKasus = lama?.tanggalKasus ?? DateTime.now();
-    if (lama != null && !ReturOptions.channel.contains(lama.channel)) {
-      _channel = 'Lainnya';
-      _channelCustom = TextEditingController(text: lama.channel);
-    } else {
-      _channel = lama?.channel ?? 'Shopee';
-      _channelCustom = TextEditingController();
-    }
-    _status = lama?.status ?? 'Menunggu';
-    _metodePembayaran = lama?.metodePembayaran ?? 'Transfer Bank';
-    _statusBarang = lama?.statusBarang ?? 'Belum Dikirim Balik';
+    _followupDate = lama?.followupDate;
+    _kategoriKendala = TextEditingController(text: lama?.kategoriKendala ?? '');
+    _channel = ReturOptions.channel.contains(lama?.channel)
+        ? lama!.channel
+        : ReturOptions.channel.first;
+    _orderNo = TextEditingController(text: lama?.orderNo ?? '');
+    _status = ReturOptions.status.contains(lama?.status)
+        ? lama!.status
+        : ReturOptions.status.first;
+    _metodePembayaran = ReturOptions.metodePembayaran.contains(lama?.metodePembayaran)
+        ? lama!.metodePembayaran
+        : ReturOptions.metodePembayaran.last;
+    _statusBarang = ReturOptions.statusBarang.contains(lama?.statusBarang)
+        ? lama!.statusBarang
+        : ReturOptions.statusBarang.first;
     _nomor =
         lama?.nomor ?? nomorReturBerikutnya(widget.store.semua, _tanggalKasus);
     _detail = TextEditingController(text: lama?.detail ?? '');
-    _followup = TextEditingController(text: lama?.followup ?? '');
     _namaProduk = TextEditingController(text: lama?.namaProduk ?? '');
     _nominalProduk = TextEditingController(
       text: lama == null ? '' : lama.nominalProduk.round().toString(),
@@ -1318,22 +1324,38 @@ class _FormReturPageState extends State<FormReturPage> {
     _nominalClaim = TextEditingController(
       text: lama == null ? '' : lama.nominalClaim.round().toString(),
     );
+    _prioritas = hitungPrioritas(lama?.nominalProduk ?? 0);
     _fotoPaths = List<String>.of(lama?.fotoPaths ?? <String>[]);
   }
 
   @override
   void dispose() {
-    _channelCustom.dispose();
+    _kategoriKendala.dispose();
+    _orderNo.dispose();
     _detail.dispose();
-    _followup.dispose();
     _namaProduk.dispose();
     _nominalProduk.dispose();
     _nominalClaim.dispose();
     super.dispose();
   }
 
-  Future<void> _pilihTanggal(bool order) async {
-    final DateTime awal = order ? _tanggalOrder : _tanggalKasus;
+  void _perbaruiPrioritas(String nilai) {
+    final double parsed = double.tryParse(nilai.replaceAll(',', '.')) ?? 0;
+    setState(() {
+      _prioritas = hitungPrioritas(parsed);
+    });
+  }
+
+  Future<void> _pilihTanggal(String jenis) async {
+    final DateTime awal;
+    if (jenis == 'order') {
+      awal = _tanggalOrder;
+    } else if (jenis == 'kasus') {
+      awal = _tanggalKasus;
+    } else {
+      awal = _followupDate ?? DateTime.now();
+    }
+
     final DateTime? dipilih = await showDatePicker(
       context: context,
       initialDate: awal,
@@ -1342,13 +1364,15 @@ class _FormReturPageState extends State<FormReturPage> {
     );
     if (dipilih != null) {
       setState(() {
-        if (order) {
+        if (jenis == 'order') {
           _tanggalOrder = dipilih;
-        } else {
+        } else if (jenis == 'kasus') {
           _tanggalKasus = dipilih;
           if (widget.lama == null) {
             _nomor = nomorReturBerikutnya(widget.store.semua, _tanggalKasus);
           }
+        } else {
+          _followupDate = dipilih;
         }
       });
     }
@@ -1384,20 +1408,21 @@ class _FormReturPageState extends State<FormReturPage> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    final String channel = _channel == 'Lainnya'
-        ? _channelCustom.text.trim()
-        : _channel;
+    final double nominalProduk =
+        double.parse(_nominalProduk.text.replaceAll(',', '.'));
     final Retur retur = Retur(
       id: widget.lama?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       nomor: _nomor,
       tanggalOrder: _tanggalOrder,
       tanggalKasus: _tanggalKasus,
-      channel: channel,
+      kategoriKendala: _kategoriKendala.text.trim(),
+      channel: _channel,
+      orderNo: _orderNo.text.trim(),
       detail: _detail.text.trim(),
-      followup: _followup.text.trim(),
+      followupDate: _followupDate,
       status: _status,
       namaProduk: _namaProduk.text.trim(),
-      nominalProduk: double.parse(_nominalProduk.text.replaceAll(',', '.')),
+      nominalProduk: nominalProduk,
       nominalClaim: double.parse(_nominalClaim.text.replaceAll(',', '.')),
       metodePembayaran: _metodePembayaran,
       statusBarang: _statusBarang,
@@ -1429,27 +1454,40 @@ class _FormReturPageState extends State<FormReturPage> {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              // 1. Tanggal Order
+              // 1. Order Date
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Tanggal Order *'),
+                title: const Text('Order Date *'),
                 subtitle: Text(formatTanggal(_tanggalOrder)),
                 trailing: const Icon(Icons.calendar_today),
-                onTap: () => _pilihTanggal(true),
+                onTap: () => _pilihTanggal('order'),
               ),
-              // 2. Tanggal Kasus
+              // 2. Submission Date
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Tanggal Kasus *'),
+                title: const Text('Submission Date *'),
                 subtitle: Text(formatTanggal(_tanggalKasus)),
                 trailing: const Icon(Icons.calendar_today),
-                onTap: () => _pilihTanggal(false),
+                onTap: () => _pilihTanggal('kasus'),
               ),
-              // 3. Channel
+              const SizedBox(height: 8),
+              // 3. Kategori Kendala
+              TextFormField(
+                controller: _kategoriKendala,
+                decoration: const InputDecoration(
+                  labelText: 'Kategori Kendala *',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (String? v) => (v == null || v.trim().isEmpty)
+                    ? 'Kategori kendala wajib diisi'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              // 4. Marketplace (Dropdown)
               DropdownButtonFormField<String>(
                 initialValue: _channel,
                 decoration: const InputDecoration(
-                  labelText: 'Channel *',
+                  labelText: 'Marketplace *',
                   border: OutlineInputBorder(),
                 ),
                 items: ReturOptions.channel
@@ -1459,53 +1497,63 @@ class _FormReturPageState extends State<FormReturPage> {
                     )
                     .toList(),
                 onChanged: (String? v) =>
-                    setState(() => _channel = v ?? 'Shopee'),
+                    setState(() => _channel = v ?? ReturOptions.channel.first),
               ),
-              if (_channel == 'Lainnya') ...<Widget>[
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _channelCustom,
-                  decoration: const InputDecoration(
-                    labelText: 'Channel lainnya *',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (String? v) => (v == null || v.trim().isEmpty)
-                      ? 'Isi nama channel'
-                      : null,
-                ),
-              ],
               const SizedBox(height: 12),
-              // 4. Detail
+              // 5. Order No
+              TextFormField(
+                controller: _orderNo,
+                decoration: const InputDecoration(
+                  labelText: 'Order No *',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (String? v) => (v == null || v.trim().isEmpty)
+                    ? 'Order No wajib diisi'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              // 6. Case Detail
               TextFormField(
                 controller: _detail,
                 maxLines: 4,
                 decoration: const InputDecoration(
-                  labelText: 'Detail *',
-                  hintText: 'Rincian kasus retur',
+                  labelText: 'Case Detail *',
                   border: OutlineInputBorder(),
                 ),
                 validator: (String? v) => (v == null || v.trim().isEmpty)
-                    ? 'Detail wajib diisi'
+                    ? 'Case Detail wajib diisi'
                     : null,
               ),
-              const SizedBox(height: 12),
-              // 5. Followup
-              TextFormField(
-                controller: _followup,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Followup',
-                  hintText:
-                      'Catatan tindak lanjut / langkah berikutnya (opsional)',
-                  border: OutlineInputBorder(),
+              const SizedBox(height: 8),
+              // 7. Follow up Date
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Follow up Date'),
+                subtitle: Text(
+                  _followupDate == null
+                      ? 'Belum diatur'
+                      : formatTanggal(_followupDate!),
                 ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (_followupDate != null)
+                      IconButton(
+                        icon: const Icon(Icons.clear),
+                        tooltip: 'Hapus tanggal follow up',
+                        onPressed: () => setState(() => _followupDate = null),
+                      ),
+                    const Icon(Icons.calendar_today),
+                  ],
+                ),
+                onTap: () => _pilihTanggal('followup'),
               ),
-              const SizedBox(height: 12),
-              // 6. Status
+              const SizedBox(height: 8),
+              // 8. Case Status
               DropdownButtonFormField<String>(
                 initialValue: _status,
                 decoration: const InputDecoration(
-                  labelText: 'Status *',
+                  labelText: 'Case Status *',
                   border: OutlineInputBorder(),
                 ),
                 items: ReturOptions.status
@@ -1515,48 +1563,61 @@ class _FormReturPageState extends State<FormReturPage> {
                     )
                     .toList(),
                 onChanged: (String? v) =>
-                    setState(() => _status = v ?? 'Menunggu'),
+                    setState(() => _status = v ?? ReturOptions.status.first),
               ),
               const SizedBox(height: 12),
-              // 7. Nama Produk
+              // 9. Product Name
               TextFormField(
                 controller: _namaProduk,
                 decoration: const InputDecoration(
-                  labelText: 'Nama Produk *',
+                  labelText: 'Product Name *',
                   border: OutlineInputBorder(),
                 ),
                 validator: (String? v) => (v == null || v.trim().isEmpty)
-                    ? 'Nama produk wajib diisi'
+                    ? 'Product Name wajib diisi'
                     : null,
               ),
               const SizedBox(height: 12),
-              // 8. Nominal Produk
+              // 10. Nominal
               TextFormField(
                 controller: _nominalProduk,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Nominal Produk (Rp) *',
+                  labelText: 'Nominal *',
                   border: OutlineInputBorder(),
                 ),
+                onChanged: _perbaruiPrioritas,
                 validator: _validasiNominal,
               ),
               const SizedBox(height: 12),
-              // 9. Nominal Claim
+              // 11. Claim Paid
               TextFormField(
                 controller: _nominalClaim,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Nominal Claim (Rp) *',
+                  labelText: 'Claim Paid *',
                   border: OutlineInputBorder(),
                 ),
                 validator: _validasiNominal,
               ),
               const SizedBox(height: 12),
-              // 10. Metode Pembayaran
+              // 12. Prioritas (Otomatis)
+              InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Prioritas (Otomatis)',
+                  border: OutlineInputBorder(),
+                ),
+                child: Text(
+                  _prioritas,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // 13. Payment Method
               DropdownButtonFormField<String>(
                 initialValue: _metodePembayaran,
                 decoration: const InputDecoration(
-                  labelText: 'Metode Pembayaran *',
+                  labelText: 'Payment Method *',
                   border: OutlineInputBorder(),
                 ),
                 items: ReturOptions.metodePembayaran
@@ -1565,11 +1626,13 @@ class _FormReturPageState extends State<FormReturPage> {
                           DropdownMenuItem<String>(value: s, child: Text(s)),
                     )
                     .toList(),
-                onChanged: (String? v) =>
-                    setState(() => _metodePembayaran = v ?? 'Transfer Bank'),
+                onChanged: (String? v) => setState(
+                  () => _metodePembayaran =
+                      v ?? ReturOptions.metodePembayaran.last,
+                ),
               ),
               const SizedBox(height: 12),
-              // 11. Status Barang
+              // 14. Status Barang
               DropdownButtonFormField<String>(
                 initialValue: _statusBarang,
                 decoration: const InputDecoration(
@@ -1582,11 +1645,12 @@ class _FormReturPageState extends State<FormReturPage> {
                           DropdownMenuItem<String>(value: s, child: Text(s)),
                     )
                     .toList(),
-                onChanged: (String? v) =>
-                    setState(() => _statusBarang = v ?? 'Belum Dikirim Balik'),
+                onChanged: (String? v) => setState(
+                  () => _statusBarang = v ?? ReturOptions.statusBarang.first,
+                ),
               ),
               const SizedBox(height: 12),
-              // 12. Foto Produk
+              // Foto Produk
               const Text(
                 'Foto Produk',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -1661,164 +1725,6 @@ class _FormReturPageState extends State<FormReturPage> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Detail laporan: lihat semua field + foto, ubah, hapus
-/// (dengan konfirmasi; file foto ikut dihapus).
-class DetailReturPage extends StatefulWidget {
-  const DetailReturPage({super.key, required this.store, required this.retur});
-
-  final ReturStore store;
-  final Retur retur;
-
-  @override
-  State<DetailReturPage> createState() => _DetailReturPageState();
-}
-
-class _DetailReturPageState extends State<DetailReturPage> {
-  late Retur _retur;
-
-  @override
-  void initState() {
-    super.initState();
-    _retur = widget.retur;
-  }
-
-  Future<void> _hapus() async {
-    final bool? yakin = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Hapus laporan retur?'),
-        content: Text(
-          'Laporan ${_retur.nomor} (${_retur.namaProduk}) akan dihapus.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (yakin == true) {
-      for (final String path in _retur.fotoPaths) {
-        await FotoHelper.hapusFile(path);
-      }
-      await widget.store.hapus(_retur.id);
-      if (mounted) {
-        Navigator.of(context).pop(true);
-      }
-    }
-  }
-
-  Widget _baris(String label, String nilai) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SizedBox(width: 150, child: Text(label)),
-        Expanded(
-          child: Text(
-            nilai,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_retur.nomor),
-        actions: <Widget>[
-          IconButton(
-            icon: const Icon(Icons.delete),
-            tooltip: 'Hapus',
-            onPressed: _hapus,
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final NavigatorState navigator = Navigator.of(context);
-          final bool? berubah = await navigator.push<bool>(
-            MaterialPageRoute<bool>(
-              builder: (BuildContext context) =>
-                  FormReturPage(store: widget.store, lama: _retur),
-            ),
-          );
-          if (berubah == true) {
-            await widget.store.muat();
-            if (mounted) {
-              setState(() {
-                _retur = widget.store.semua.firstWhere(
-                  (Retur r) => r.id == _retur.id,
-                  orElse: () => _retur,
-                );
-              });
-              navigator.pop(true);
-            }
-          }
-        },
-        icon: const Icon(Icons.edit),
-        label: const Text('Ubah'),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: <Widget>[
-            _baris('Nomor laporan', _retur.nomor),
-            _baris('Tanggal Order', formatTanggal(_retur.tanggalOrder)),
-            _baris('Tanggal Kasus', formatTanggal(_retur.tanggalKasus)),
-            _baris('Channel', _retur.channel),
-            _baris('Detail', _retur.detail),
-            _baris('Followup', _retur.followup.isEmpty ? '-' : _retur.followup),
-            _baris('Status', _retur.status),
-            _baris('Nama Produk', _retur.namaProduk),
-            _baris('Nominal Produk', formatRupiah(_retur.nominalProduk)),
-            _baris('Nominal Claim', formatRupiah(_retur.nominalClaim)),
-            _baris('Metode Pembayaran', _retur.metodePembayaran),
-            _baris('Status Barang', _retur.statusBarang),
-            const SizedBox(height: 8),
-            const Text(
-              'Foto Produk',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            if (_retur.fotoPaths.isEmpty)
-              const Text('Tidak ada foto.')
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                ),
-                itemCount: _retur.fotoPaths.length,
-                itemBuilder: (BuildContext context, int i) => ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.file(
-                    File(_retur.fotoPaths[i]),
-                    fit: BoxFit.cover,
-                    errorBuilder:
-                        (BuildContext context, Object e, StackTrace? stack) =>
-                            const Icon(Icons.broken_image),
-                  ),
-                ),
-              ),
-          ],
         ),
       ),
     );
