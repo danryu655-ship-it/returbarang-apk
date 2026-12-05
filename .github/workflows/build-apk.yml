@@ -1,13 +1,21 @@
-# Build APK Nihongo Santai di GitHub Actions (pengganti build lokal).
+# Build APK Retur Barang di GitHub Actions.
 # Cara pakai:
-#   1. Naikkan version di pubspec.yaml (mis. 1.0.0+10 -> 1.0.0+11)
-#   2. Commit + push
-#   3. git tag v1.0.0+10 && git push origin v1.0.0+11
-#   4. APK otomatis muncul di GitHub Releases repo ini (5-10 menit)
-# Bisa juga dijalankan manual: tab Actions > Build APK > Run workflow.
-# Signing: memakai release keystore dari secret repo (ANDROID_KEYSTORE_*),
-# jadi semua rilis punya tanda tangan yang sama dan bisa di-update langsung.
-# Tanpa secret itu, build tetap jalan dengan debug key (fallback di build.gradle.kts).
+#   1. Upload file ini ke repo sebagai .github/workflows/build-apk.yml
+#      (timpa file lama), dan pubspec.yaml (versi 1.0.0+11) di sampingnya.
+#   2. Commit + push ke main.
+#   3. Tab Actions > Build APK > Run workflow > Branch main > Run workflow.
+#      APK muncul di bawah run itu, bagian Artifacts, nama "app-release".
+#   4. Kalau mau rilis: buat tag v1.0.0+11 di commit main terbaru,
+#      push tag-nya, APK otomatis masuk ke GitHub Releases.
+# Signing: memakai release keystore dari secret repo
+# (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#  ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS).
+# Kalau secret itu BELUM diisi, build tetap jalan dengan debug key
+# (fallback di build.gradle.kts) — JANGAN rilis APK itu sebagai update
+# resmi, karena tanda tangannya beda dan HP akan menolak update.
+# Isi keempat secret itu dulu di repo: Settings > Secrets and variables
+# > Actions > New repository secret. Jangan pernah menulis nilai
+# secret di file ini atau di chat.
 name: Build APK
 
 on:
@@ -44,8 +52,21 @@ jobs:
         run: flutter pub get
 
       - name: Setup release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/nihongosantai-release.keystore
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 belum diisi - build lanjut dengan debug signing. Isi 4 secret keystore di Settings > Secrets and variables > Actions sebelum rilis resmi."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/nihongosantai-release.keystore
+          if [ ! -s android/app/nihongosantai-release.keystore ]; then
+            echo "::error::Keystore hasil decode kosong - cek isi secret ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
           cat > android/key.properties << 'EOF'
           storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -54,10 +75,27 @@ jobs:
           EOF
 
       - name: Build release APK
-        run: flutter build apk --release
+        env:
+          SHEETS_WEBAPP_URL: ${{ secrets.SHEETS_WEBAPP_URL }}
+        run: |
+          if [ -n "$SHEETS_WEBAPP_URL" ]; then
+            flutter build apk --release --dart-define=SHEETS_WEBAPP_URL="$SHEETS_WEBAPP_URL"
+          else
+            echo "::warning::SHEETS_WEBAPP_URL belum diisi - sinkronisasi Sheets tidak aktif di APK ini."
+            flutter build apk --release
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
 
       - name: Upload APK to Release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_name }}
           files: build/app/outputs/flutter-apk/app-release.apk
           generate_release_notes: true
