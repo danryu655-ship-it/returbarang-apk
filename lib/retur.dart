@@ -1,15 +1,13 @@
-/// Model satu laporan retur barang.
+/// Model satu laporan retur barang — 12 field persis spesifikasi user.
 class Retur {
   Retur({
     required this.id,
     required this.nomor,
     required this.tanggalOrder,
     required this.tanggalKasus,
-    required this.kategoriKendala,
     required this.channel,
-    required this.orderNo,
     required this.detail,
-    this.followupDate,
+    this.followup = '',
     required this.status,
     required this.namaProduk,
     required this.nominalProduk,
@@ -23,11 +21,9 @@ class Retur {
   final String nomor;
   final DateTime tanggalOrder;
   final DateTime tanggalKasus;
-  final String kategoriKendala;
   final String channel;
-  final String orderNo;
   final String detail;
-  final DateTime? followupDate;
+  final String followup;
   final String status;
   final String namaProduk;
   final double nominalProduk;
@@ -36,25 +32,18 @@ class Retur {
   final String statusBarang;
   final List<String> fotoPaths;
 
-  /// Prioritas otomatis berdasarkan Nominal Produk:
-  /// P1 > 2jt, P2 1-2jt, P3 < 1jt.
-  String get prioritas => hitungPrioritas(nominalProduk);
-
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'nomor': nomor,
         'tanggalOrder': tanggalOrder.toIso8601String(),
         'tanggalKasus': tanggalKasus.toIso8601String(),
-        'kategoriKendala': kategoriKendala,
         'channel': channel,
-        'orderNo': orderNo,
         'detail': detail,
-        'followupDate': followupDate?.toIso8601String(),
+        'followup': followup,
         'status': status,
         'namaProduk': namaProduk,
         'nominalProduk': nominalProduk,
         'nominalClaim': nominalClaim,
-        'prioritas': prioritas,
         'metodePembayaran': metodePembayaran,
         'statusBarang': statusBarang,
         'fotoPaths': fotoPaths,
@@ -71,14 +60,12 @@ class Retur {
             DateTime.tryParse(json['tanggalKasus'] as String? ?? '') ??
                 DateTime.tryParse(json['tanggal'] as String? ?? '') ??
                 DateTime.now(),
-        kategoriKendala: json['kategoriKendala'] as String? ?? '',
-        channel: json['channel'] as String? ?? 'Shopee',
-        orderNo: json['orderNo'] as String? ?? '',
+        channel: json['channel'] as String? ?? 'Offline/Toko',
         detail: json['detail'] as String? ??
             json['keterangan'] as String? ??
             '',
-        followupDate: DateTime.tryParse(json['followupDate'] as String? ?? ''),
-        status: json['status'] as String? ?? 'Open - Tinjauan',
+        followup: json['followup'] as String? ?? '',
+        status: json['status'] as String? ?? 'Menunggu',
         namaProduk: json['namaProduk'] as String? ??
             json['namaBarang'] as String? ??
             '',
@@ -88,10 +75,10 @@ class Retur {
             (json['totalNilai'] as num?)?.toDouble() ??
             0,
         metodePembayaran:
-            json['metodePembayaran'] as String? ?? 'NON COD',
+            json['metodePembayaran'] as String? ?? 'Transfer Bank',
         statusBarang: json['statusBarang'] as String? ??
             json['kondisi'] as String? ??
-            'Dijual kembali',
+            'Belum Dikirim Balik',
         fotoPaths: (json['fotoPaths'] as List<dynamic>?)
                 ?.map((dynamic e) => e.toString())
                 .toList() ??
@@ -103,12 +90,9 @@ class Retur {
     String? nomor,
     DateTime? tanggalOrder,
     DateTime? tanggalKasus,
-    String? kategoriKendala,
     String? channel,
-    String? orderNo,
     String? detail,
-    DateTime? followupDate,
-    bool clearFollowupDate = false,
+    String? followup,
     String? status,
     String? namaProduk,
     double? nominalProduk,
@@ -122,12 +106,9 @@ class Retur {
         nomor: nomor ?? this.nomor,
         tanggalOrder: tanggalOrder ?? this.tanggalOrder,
         tanggalKasus: tanggalKasus ?? this.tanggalKasus,
-        kategoriKendala: kategoriKendala ?? this.kategoriKendala,
         channel: channel ?? this.channel,
-        orderNo: orderNo ?? this.orderNo,
         detail: detail ?? this.detail,
-        followupDate:
-            clearFollowupDate ? null : (followupDate ?? this.followupDate),
+        followup: followup ?? this.followup,
         status: status ?? this.status,
         namaProduk: namaProduk ?? this.namaProduk,
         nominalProduk: nominalProduk ?? this.nominalProduk,
@@ -138,57 +119,39 @@ class Retur {
       );
 }
 
-/// Menghitung prioritas otomatis dari nominal produk.
-String hitungPrioritas(double nominal) {
-  if (nominal > 2000000) {
-    return 'P1 (> 2jt)';
-  } else if (nominal >= 1000000) {
-    return 'P2 (1 - 2jt)';
-  } else {
-    return 'P3 (< 1jt)';
-  }
-}
-
-/// Pilihan dropdown sesuai spesifikasi.
+/// Pilihan dropdown (Bahasa Indonesia).
 class ReturOptions {
   static const List<String> channel = <String>[
     'Shopee',
-    'Tiktok by Tokopedia',
-    'Zalora',
-    'Clone Shopee',
+    'Tokopedia',
+    'TikTok Shop',
     'Lazada',
-    'Blibli',
-    'Clone Tiktok by Tokopedia',
-    'Shopee 2 (IDF)',
-    'KOL',
+    'WhatsApp',
+    'Offline/Toko',
+    'Lainnya',
   ];
-
   static const List<String> status = <String>[
-    'Open - Tinjauan',
-    'Open - Tunggu Pengembalian Barang',
-    'Open - Proses Klaim',
-    'Open - Tunggu Pembayaran Klaim',
-    'Closed - Claim paid',
-    'Closed - Klaim Ditolak',
-    'Closed - Delivered',
-    'Closed - Complete RTS',
-    'Closed - Hilang/Rusak',
-    'Empty Box Paid',
+    'Menunggu',
+    'Diproses',
+    'Disetujui',
+    'Ditolak',
+    'Selesai',
+    'Refund Selesai',
   ];
-
   static const List<String> metodePembayaran = <String>[
+    'Transfer Bank',
     'COD',
-    'NON COD',
+    'QRIS',
+    'E-Wallet (DANA/OVO/GoPay)',
+    'Kartu',
+    'Lainnya',
   ];
-
   static const List<String> statusBarang = <String>[
-    'Dijual kembali',
-    'Live Display',
-    'PWS Jual sebagai Tester',
-    'Internal Keep',
-    'Rusak/Hilang',
-    'Decant',
-    'retur klaim ke PWS',
+    'Belum Dikirim Balik',
+    'Sudah Dikirim Balik',
+    'Diterima Penjual',
+    'Rusak',
+    'Baik',
   ];
 }
 
@@ -277,25 +240,14 @@ class RingkasanRetur {
 
   int get totalLaporan => semua.length;
 
-  int get totalMenunggu => semua
-      .where((Retur r) => r.status.startsWith('Open -'))
-      .length;
+  int _hitungStatus(String status) =>
+      semua.where((Retur r) => r.status == status).length;
 
-  int get totalDiproses => semua
-      .where((Retur r) => r.status == 'Open - Proses Klaim')
-      .length;
-
-  int get totalDitolak => semua
-      .where((Retur r) => r.status == 'Closed - Klaim Ditolak')
-      .length;
-
-  int get totalSelesai => semua
-      .where(
-        (Retur r) =>
-            r.status.startsWith('Closed -') && r.status != 'Closed - Klaim Ditolak' ||
-            r.status == 'Empty Box Paid',
-      )
-      .length;
+  int get totalMenunggu => _hitungStatus('Menunggu');
+  int get totalDiproses => _hitungStatus('Diproses');
+  int get totalDitolak => _hitungStatus('Ditolak');
+  int get totalSelesai =>
+      _hitungStatus('Selesai') + _hitungStatus('Refund Selesai');
 
   bool _hariIni(Retur r) {
     final DateTime kini = DateTime.now();
